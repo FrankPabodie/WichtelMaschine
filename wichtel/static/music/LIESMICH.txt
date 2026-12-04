@@ -1,0 +1,14 @@
+Hintergrundmusik
+================
+
+Lege hier Musikdateien ab (.mp3 empfohlen; .ogg, .m4a, .opus, .wav gehen auch).
+Sie werden automatisch als Playlist auf der Website abgespielt (Lautstaerke 30 %,
+zufaellige Startreihenfolge). Ohne Dateien wird kein Musik-Knopf angezeigt.
+
+- Kein Neustart noetig: einfach Dateien reinkopieren und die Seite neu laden.
+- Browser spielen Musik erst nach dem ersten Antippen der Seite ab.
+- Ueber den 🎵-Knopf unten rechts kann jeder die Musik ausschalten (wird gemerkt).
+- iPhones/Safari spielen .ogg evtl. nicht ab, .mp3 funktioniert ueberall.
+
+Musikdateien in diesem Ordner werden NICHT zu Git hochgeladen (siehe .gitignore),
+weil sie meist urheberrechtlich geschuetzt sind.

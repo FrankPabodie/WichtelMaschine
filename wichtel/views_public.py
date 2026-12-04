@@ -3,6 +3,7 @@
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
 from . import store, validation
+from .easter import wishlist_reaction
 from .security import get_throttle
 
 bp = Blueprint("public", __name__)
@@ -150,7 +151,12 @@ def wishlist(slug):
         flash(f"Der Wunschzettel darf höchstens {validation.WISHLIST_MAX} Zeichen lang sein.", "error")
     else:
         store.set_wishlist(rnd["id"], participant["id"], text)
-        flash("Wunschzettel gespeichert.", "success")
+        reaction = wishlist_reaction(participant["wishlist"], text)
+        if reaction:
+            # Kategorie "egg:<emojis>" -> base.html lässt die Emojis regnen.
+            flash(f"Gespeichert! {reaction.message}", f"egg:{reaction.rain}")
+        else:
+            flash("Wunschzettel gespeichert.", "success")
     return redirect(url_for(".me", slug=slug))
 
 

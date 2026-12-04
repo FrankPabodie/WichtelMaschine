@@ -7,6 +7,17 @@
       {% if r.event_date %}<span class="meta-item">📅 Bescherung: <strong>{{ r.event_date | datum }}</strong></span>{% endif %}
     </div>
   {% endif %}
+  {% set cd = countdown(r.event_date) %}
+  {% if cd %}
+    <div class="countdown countdown-{{ cd.kind }}">
+      {% if cd.kind == 'future' %}
+        <span class="countdown-number">{{ cd.days }}</span>
+        <span class="countdown-label">Tage bis zur Bescherung</span>
+      {% else %}
+        <span class="countdown-label">{{ cd.text }}</span>
+      {% endif %}
+    </div>
+  {% endif %}
   {% if r.description %}
     <p class="description">{{ r.description }}</p>
   {% endif %}

@@ -15,6 +15,8 @@ def app(tmp_path):
             "SECRET_KEY": "test",
             "ADMIN_PASSWORD_HASH": generate_password_hash(ADMIN_PASSWORD),
             "DATABASE": str(tmp_path / "test.db"),
+            "PUBLIC_URL_FILE": str(tmp_path / "public_url.txt"),
+            "MUSIC_DIR": str(tmp_path / "music"),
         }
     )
 

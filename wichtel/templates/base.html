@@ -4,20 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1a2b4c">
   <title>{% block title %}Wichtel-Maschine{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ static_url('style.css') }}">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎁</text></svg>">
+  <script src="{{ static_url('app.js') }}" defer></script>
 </head>
 <body>
   <header class="site-header">
-    <a href="{{ url_for('public.index') }}" class="brand">🎁 Wichtel-Maschine</a>
-    <nav class="header-nav">{% block header_nav %}{% endblock %}</nav>
+    <div class="site-header-inner">
+      <span class="brand">
+        <span class="brand-gift" id="brand-gift" role="img" aria-label="Geschenk">🎁</span>
+        <a href="{{ url_for('public.index') }}" class="brand-name">Wichtel-Maschine</a>
+      </span>
+      <nav class="header-nav">{% block header_nav %}{% endblock %}</nav>
+    </div>
   </header>
 
   <main class="container">
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}
-        <div class="flash flash-{{ category }}" role="status">{{ message }}</div>
+        {% if category.startswith('egg:') %}
+          <div class="flash flash-egg" role="status" data-rain="{{ category[4:] }}">{{ message }}</div>
+        {% else %}
+          <div class="flash flash-{{ category }}" role="status">{{ message }}</div>
+        {% endif %}
       {% endfor %}
     {% endwith %}
 
@@ -26,12 +38,15 @@
 
   <footer class="site-footer">Frohes Wichteln! 🎄</footer>
 
-  <script>
-    // Formulare mit data-confirm fragen vor dem Absenden nach.
-    document.addEventListener("submit", function (event) {
-      const message = event.target.dataset.confirm;
-      if (message && !window.confirm(message)) event.preventDefault();
-    });
-  </script>
+  <div class="floating-controls">
+    {% set tracks = music_tracks() %}
+    {% if tracks %}
+      <button type="button" class="float-btn" id="music-toggle" aria-pressed="false" title="Musik an/aus">🎵</button>
+      <script type="application/json" id="music-tracks">{{ tracks | tojson }}</script>
+    {% endif %}
+    <button type="button" class="float-btn" id="snow-toggle" aria-pressed="false" title="Schnee an/aus">❄️</button>
+  </div>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

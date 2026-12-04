@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Seite verschwunden – Wichtel-Maschine{% endblock %}
+{% block content %}
+<section class="card hero not-found">
+  <div class="hero-icon"><span class="lurch">🦎</span><span class="spark">🔥</span></div>
+  <h1>Die Lötlurche haben wieder zugeschlagen!</h1>
+  <p class="excuse">{{ excuse }}</p>
+  <p class="muted small">(Fehler 404 – diese Seite gibt es nicht. Ist der Link vielleicht unvollständig?)</p>
+  <p><a class="btn" href="{{ url_for('public.index') }}">Zur Startseite</a></p>
+</section>
+{% endblock %}

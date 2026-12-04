@@ -76,7 +76,10 @@ def init_security(app):
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
-        if not request.path.startswith("/static/"):
+        if request.path.startswith("/static/"):
+            # Darf gecacht werden, wird aber jedes Mal kurz nachgefragt -> Änderungen greifen sofort.
+            response.headers["Cache-Control"] = "no-cache"
+        else:
             # Persönliche Seiten (wer wen beschenkt) sollen nirgends gecacht werden.
             response.headers["Cache-Control"] = "no-store"
         return response

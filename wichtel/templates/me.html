@@ -17,8 +17,12 @@
   <section class="card card-highlight">
     <h2>Dein Wichtelkind</h2>
     {% if recipient %}
-      <details class="reveal">
-        <summary>🎁 Hier tippen zum Aufdecken</summary>
+      <details class="reveal" id="reveal">
+        <summary>
+          <span class="reveal-gift" aria-hidden="true">🎁</span>
+          <span class="reveal-text">Hier tippen zum Aufdecken</span>
+        </summary>
+        <p class="recipient-intro">Du beschenkst …</p>
         <p class="recipient-name">{{ recipient.name }}</p>
         <h3>Wunschzettel von {{ recipient.name }}</h3>
         {% if recipient.wishlist %}

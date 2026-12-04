@@ -3,6 +3,11 @@
     python run.py              # Server + öffentlicher Link über Cloudflare
     python run.py --no-tunnel  # nur lokal (http://127.0.0.1:8080)
     python run.py --lan        # zusätzlich im Heimnetz erreichbar (gleiches WLAN)
+
+Aufbau: Dieses Programm hält den Tunnel offen und startet den eigentlichen Webserver
+als Unterprozess. Ändert sich Python-Code, wird nur der Webserver neu gestartet –
+der öffentliche Link bleibt gleich und alle bleiben angemeldet. HTML/CSS/JS-Änderungen
+gelten sofort, ganz ohne Neustart.
 """
 
 import argparse
@@ -22,18 +27,24 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 BIN_DIR = ROOT / "bin"
 INSTANCE = ROOT / "instance"
+CODE_DIR = ROOT / "wichtel"
 TUNNEL_LOG = INSTANCE / "cloudflared.log"
+PUBLIC_URL_FILE = INSTANCE / "public_url.txt"
 DOWNLOAD_BASE = "https://github.com/cloudflare/cloudflared/releases/latest/download/"
 # Schnell-Tunnel-Adressen sehen aus wie https://wort-wort-wort.trycloudflare.com
 TUNNEL_URL_RE = re.compile(r"https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com")
 
 
+def say(text=""):
+    print(text, flush=True)
+
+
 def banner(lines):
     width = max(len(line) for line in lines) + 4
-    print("\n" + "=" * width)
+    say("\n" + "=" * width)
     for line in lines:
-        print("  " + line)
-    print("=" * width + "\n", flush=True)
+        say("  " + line)
+    say("=" * width + "\n")
 
 
 # --- cloudflared besorgen ---------------------------------------------------
@@ -69,8 +80,8 @@ def find_cloudflared():
 def download_cloudflared():
     asset = cloudflared_asset()
     if asset is None:
-        print("Automatischer Download ist für dieses System nicht verfügbar.")
-        print("Installiere cloudflared z. B. mit 'brew install cloudflared' und starte neu.")
+        say("Automatischer Download ist für dieses System nicht verfügbar.")
+        say("Installiere cloudflared z. B. mit 'brew install cloudflared' und starte neu.")
         return None
     answer = input("cloudflared (für den öffentlichen Link) fehlt. Jetzt von GitHub herunterladen? (~60 MB) [J/n] ")
     if answer.strip().lower() not in ("", "j", "ja", "y", "yes"):
@@ -87,62 +98,152 @@ def download_cloudflared():
     try:
         urllib.request.urlretrieve(DOWNLOAD_BASE + asset, tmp, reporthook=progress)
     except OSError as exc:
-        print(f"\nDownload fehlgeschlagen: {exc}")
+        say(f"\nDownload fehlgeschlagen: {exc}")
         tmp.unlink(missing_ok=True)
         return None
-    print()
+    say()
     tmp.replace(target)
     if platform.system() != "Windows":
         target.chmod(0o755)
-    print(f"cloudflared gespeichert unter {target}")
+    say(f"cloudflared gespeichert unter {target}")
     return str(target)
 
 
 # --- Tunnel -----------------------------------------------------------------
 
 
-def start_tunnel(exe, port, app, on_url):
-    INSTANCE.mkdir(exist_ok=True)
-    log = open(TUNNEL_LOG, "w", encoding="utf-8", errors="replace")
-    proc = subprocess.Popen(
-        [exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
+class Tunnel:
+    def __init__(self, exe, port, on_url):
+        self.url = None
+        INSTANCE.mkdir(exist_ok=True)
+        self._log = open(TUNNEL_LOG, "w", encoding="utf-8", errors="replace")
+        self.proc = subprocess.Popen(
+            [exe, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        self._on_url = on_url
+        threading.Thread(target=self._read, daemon=True).start()
+        threading.Thread(target=self._watch, daemon=True).start()
 
-    def reader():
-        found = False
-        for line in proc.stdout:
-            log.write(line)
-            log.flush()
-            if not found:
+    def _read(self):
+        for line in self.proc.stdout:
+            self._log.write(line)
+            self._log.flush()
+            if self.url is None:
                 match = TUNNEL_URL_RE.search(line)
                 if match:
-                    found = True
-                    app.config["PUBLIC_URL"] = match.group(0)
-                    on_url(match.group(0))
-        log.close()
+                    self.url = match.group(0)
+                    PUBLIC_URL_FILE.write_text(self.url, encoding="utf-8")
+                    self._on_url(self.url)
+        self._log.close()
 
-    threading.Thread(target=reader, daemon=True).start()
-    return proc
-
-
-def watch_tunnel(proc, app, timeout=45):
-    def watcher():
+    def _watch(self, timeout=45):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            if app.config.get("PUBLIC_URL"):
+            if self.url:
                 return
-            if proc.poll() is not None:
-                print(f"\n[!] cloudflared wurde beendet (Code {proc.returncode}). Details: {TUNNEL_LOG}\n", flush=True)
+            if self.proc.poll() is not None:
+                say(f"\n[!] cloudflared wurde beendet (Code {self.proc.returncode}). Details: {TUNNEL_LOG}\n")
                 return
             time.sleep(0.5)
-        print(f"\n[!] Noch kein öffentlicher Link nach {timeout} s. Läuft dein Internet? Details: {TUNNEL_LOG}\n", flush=True)
+        say(f"\n[!] Noch kein öffentlicher Link nach {timeout} s. Läuft dein Internet? Details: {TUNNEL_LOG}\n")
 
-    threading.Thread(target=watcher, daemon=True).start()
+    def stop(self):
+        stop_process(self.proc)
+
+
+def stop_process(proc):
+    if proc is not None and proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+# --- Webserver als Unterprozess ---------------------------------------------
+
+
+class WebServer:
+    def __init__(self, host, port):
+        self.host = host
+        self.port = port
+        self.proc = None
+        self.crash_reported = False
+
+    def start(self):
+        self.proc = subprocess.Popen(
+            [sys.executable, str(ROOT / "run.py"), "--worker", "--host", self.host, "--port", str(self.port)],
+            cwd=str(ROOT),
+            stdin=subprocess.DEVNULL,  # Enter-Tasten gehören dem Hauptprozess
+        )
+        self.crash_reported = False
+
+    def restart(self):
+        stop_process(self.proc)
+        self.start()
+
+    def stop(self):
+        stop_process(self.proc)
+
+    def crashed(self):
+        return self.proc is not None and self.proc.poll() is not None
+
+
+def code_snapshot():
+    """Änderungszeiten aller Python-Dateien der App (Vorlagen/CSS brauchen keinen Neustart)."""
+    snapshot = {}
+    for path in CODE_DIR.rglob("*.py"):
+        try:
+            snapshot[str(path)] = path.stat().st_mtime
+        except OSError:
+            pass
+    return snapshot
+
+
+def read_enter_presses(flag):
+    """Enter im Konsolenfenster = Webserver neu starten."""
+    try:
+        for _line in sys.stdin:
+            flag.set()
+    except (OSError, ValueError):
+        pass
+
+
+def supervise(server, auto_reload):
+    restart_requested = threading.Event()
+    threading.Thread(target=read_enter_presses, args=(restart_requested,), daemon=True).start()
+
+    snapshot = code_snapshot()
+    changed_at = None
+    while True:
+        time.sleep(0.5)
+
+        if restart_requested.is_set():
+            restart_requested.clear()
+            say("↻ Webserver wird neu gestartet (Link bleibt gleich) …")
+            server.restart()
+            snapshot = code_snapshot()
+            continue
+
+        if auto_reload:
+            current = code_snapshot()
+            if current != snapshot:
+                snapshot = current
+                changed_at = time.monotonic()  # warten, bis keine weiteren Änderungen kommen
+            elif changed_at is not None and time.monotonic() - changed_at > 1.5:
+                changed_at = None
+                say("↻ Code geändert – Webserver wird neu gestartet (Link bleibt gleich) …")
+                server.restart()
+
+        if server.crashed() and not server.crash_reported:
+            server.crash_reported = True
+            say("\n[!] Der Webserver ist abgestürzt (Fehler siehe oben).")
+            say("    Er startet automatisch neu, sobald der Code geändert wird – oder drücke Enter.\n")
 
 
 def lan_ip():
@@ -154,6 +255,34 @@ def lan_ip():
         return None
 
 
+# --- Worker: der eigentliche Webserver --------------------------------------
+
+
+def run_worker(host, port):
+    from waitress import create_server
+
+    from wichtel import create_app
+
+    app = create_app()
+    deadline = time.monotonic() + 15
+    while True:
+        try:
+            server = create_server(app, host=host, port=port, threads=8, ident="wichtel")
+            break
+        except OSError as exc:
+            # Nach einem Neustart ist der Port manchmal noch kurz belegt.
+            if time.monotonic() > deadline:
+                say(f"\n[!] Server konnte nicht starten: {exc}")
+                say(f"    Ist Port {port} schon belegt? Läuft die Wichtel-Maschine vielleicht schon in einem anderen Fenster?")
+                return 1
+            time.sleep(0.5)
+    try:
+        server.run()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 # --- Hauptprogramm ----------------------------------------------------------
 
 
@@ -162,29 +291,31 @@ def main():
     parser.add_argument("--no-tunnel", action="store_true", help="keinen öffentlichen Cloudflare-Link erzeugen")
     parser.add_argument("--lan", action="store_true", help="auch im lokalen Netzwerk (WLAN) erreichbar machen")
     parser.add_argument("--port", type=int, help="Port des lokalen Servers (Standard: aus config.json oder 8080)")
+    parser.add_argument("--no-reload", action="store_true", help="bei Code-Änderungen nicht automatisch neu starten")
+    parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--host", default="127.0.0.1", help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     config_path = INSTANCE / "config.json"
     if not config_path.exists():
-        print("Noch nicht eingerichtet. Bitte zuerst 'python manage.py init' ausführen (oder start.bat nutzen).")
+        say("Noch nicht eingerichtet. Bitte zuerst 'python manage.py init' ausführen (oder start.bat nutzen).")
         return 1
     with open(config_path, encoding="utf-8") as fh:
         cfg = json.load(fh)
     port = args.port or int(cfg.get("port", 8080))
 
-    from waitress import serve
+    if args.worker:
+        return run_worker(args.host, port)
 
-    from wichtel import create_app
-
-    app = create_app()
     host = "0.0.0.0" if args.lan else "127.0.0.1"
     local_url = f"http://127.0.0.1:{port}"
+    PUBLIC_URL_FILE.unlink(missing_ok=True)
 
     tunnel = None
     if not args.no_tunnel:
         exe = find_cloudflared() or download_cloudflared()
         if exe is None:
-            print("[!] Ohne cloudflared gibt es keinen öffentlichen Link. Starte nur lokal.\n")
+            say("[!] Ohne cloudflared gibt es keinen öffentlichen Link. Starte nur lokal.\n")
         else:
             def announce(url):
                 banner([
@@ -195,11 +326,14 @@ def main():
                     "",
                     "Die Einladungslinks findest du im Admin-Bereich bei der jeweiligen Runde.",
                     "Fenster offen lassen! Beenden mit Strg+C.",
+                    "Enter = Webserver neu starten (der Link bleibt gleich).",
                 ])
 
-            print("Starte Cloudflare-Tunnel … (das dauert ein paar Sekunden)", flush=True)
-            tunnel = start_tunnel(exe, port, app, announce)
-            watch_tunnel(tunnel, app)
+            say("Starte Cloudflare-Tunnel … (das dauert ein paar Sekunden)")
+            tunnel = Tunnel(exe, port, announce)
+
+    server = WebServer(host, port)
+    server.start()
 
     lines = [f"Server läuft lokal auf {local_url}", f"Admin-Bereich:  {local_url}/admin"]
     if args.lan:
@@ -207,27 +341,21 @@ def main():
         if ip:
             lines.append(f"Im WLAN:        http://{ip}:{port}")
     if tunnel is None:
-        lines.append("Beenden mit Strg+C.")
+        lines += ["Beenden mit Strg+C. Enter = Webserver neu starten."]
         banner(lines)
     else:
-        print("\n".join(lines), flush=True)
+        say("\n".join(lines))
 
     try:
-        serve(app, host=host, port=port, threads=8, ident="wichtel")
+        supervise(server, auto_reload=not args.no_reload)
     except KeyboardInterrupt:
         pass
-    except OSError as exc:
-        print(f"\n[!] Server konnte nicht starten: {exc}")
-        print(f"    Ist Port {port} schon belegt? Läuft die Wichtel-Maschine vielleicht schon in einem anderen Fenster?")
-        return 1
     finally:
-        if tunnel is not None and tunnel.poll() is None:
-            tunnel.terminate()
-            try:
-                tunnel.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                tunnel.kill()
-        print("\nWichtel-Maschine beendet. Bis bald!")
+        server.stop()
+        if tunnel is not None:
+            tunnel.stop()
+        PUBLIC_URL_FILE.unlink(missing_ok=True)
+        say("\nWichtel-Maschine beendet. Bis bald!")
     return 0
 
 

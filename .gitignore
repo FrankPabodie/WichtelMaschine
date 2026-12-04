@@ -16,3 +16,7 @@ __pycache__/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Hintergrundmusik (urheberrechtlich geschützt, nur lokal)
+wichtel/static/music/*
+!wichtel/static/music/LIESMICH.txt

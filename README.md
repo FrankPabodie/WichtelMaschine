@@ -15,6 +15,10 @@ eure Gruppe schickst – keine Router-Einstellungen, kein Konto, kein Hosting n�
   Nur wenn du willst (z. B. zur Kontrolle in einer Runde, in der du nicht mitmachst),
   kannst du sie nach einer Warnung bewusst aufdecken.
 - PIN vergessen? Als Admin kannst du eine neue PIN setzen.
+- **Countdown** bis zur Bescherung, **Aufdeck-Animation** mit Konfetti
+- **Schnee** zum Einschalten (❄️ unten rechts) und **Dark Mode** (folgt der Geräte-Einstellung)
+- **Hintergrundmusik** aus deinen eigenen Dateien (siehe unten)
+- … und ein paar versteckte Überraschungen 🤫
 
 ## Voraussetzungen
 
@@ -43,6 +47,19 @@ Beim ersten Start passiert automatisch:
 **Das Fenster muss offen bleiben**, solange deine Freunde die Seite nutzen sollen.
 Beenden mit `Strg+C`.
 
+### Änderungen im laufenden Betrieb
+
+Der öffentliche Link bleibt gleich, solange das Fenster offen ist – auch wenn du am Code
+etwas änderst:
+
+- **HTML, CSS, JavaScript, Musik** (`wichtel/templates`, `wichtel/static`): gelten sofort,
+  Seite im Browser neu laden genügt.
+- **Python-Code** (`wichtel/*.py`): Der Webserver startet automatisch neu (1–2 Sekunden
+  Pause). Link und Anmeldungen bleiben erhalten. Mit **Enter** im Fenster kannst du den
+  Neustart auch von Hand auslösen.
+- Nur Änderungen an `run.py` selbst brauchen einen kompletten Neustart von `start.bat`
+  (dann ändert sich der Link).
+
 ### Optionen
 
 | Befehl                     | Wirkung                                                |
@@ -51,6 +68,18 @@ Beenden mit `Strg+C`.
 | `start.bat --no-tunnel`    | nur lokal auf deinem PC (`http://127.0.0.1:8080`)      |
 | `start.bat --lan`          | zusätzlich im eigenen WLAN erreichbar                  |
 | `start.bat --port 9000`    | anderer Port                                           |
+| `start.bat --no-reload`    | bei Code-Änderungen nicht automatisch neu starten      |
+
+## Hintergrundmusik
+
+Lege Musikdateien in den Ordner **`wichtel/static/music/`** (am besten `.mp3`; `.ogg`,
+`.m4a`, `.opus` und `.wav` gehen auch). Sobald dort Dateien liegen, erscheint unten rechts
+ein 🎵-Knopf und die Musik läuft als zufällige Playlist mit 30 % Lautstärke.
+
+- Browser spielen Musik erst nach dem **ersten Antippen** der Seite ab.
+- Jeder kann die Musik über den 🎵-Knopf ausschalten; das wird pro Gerät gemerkt.
+- Musikdateien werden **nicht** zu Git hochgeladen, weil sie meist urheberrechtlich
+  geschützt sind. Sie werden aber an alle ausgeliefert, die die Seite öffnen.
 
 ## So läuft das Wichteln ab
 
