@@ -1,0 +1,16 @@
+{# Erwartet: form (dict oder Runde), button_label #}
+<label for="rf-name">Name der Runde</label>
+<input id="rf-name" type="text" name="name" value="{{ form.name or '' }}" maxlength="80" required placeholder="z. B. Wichteln 2026 – Freunde">
+<div class="grid-2 tight">
+  <div>
+    <label for="rf-budget">Budget</label>
+    <input id="rf-budget" type="text" name="budget" value="{{ form.budget or '' }}" maxlength="40" placeholder="z. B. 20 €">
+  </div>
+  <div>
+    <label for="rf-date">Datum der Bescherung</label>
+    <input id="rf-date" type="date" name="event_date" value="{{ form.event_date or '' }}">
+  </div>
+</div>
+<label for="rf-desc">Beschreibung / Infos (optional)</label>
+<textarea id="rf-desc" name="description" maxlength="1000" placeholder="z. B. Treffen bei Anna um 19 Uhr, Geschenke bitte einpacken!">{{ form.description or '' }}</textarea>
+<p><button class="btn" type="submit">{{ button_label }}</button></p>

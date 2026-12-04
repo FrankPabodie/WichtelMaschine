@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ r.name }} – Wichtel-Maschine{% endblock %}
+{% block header_nav %}
+  <form method="post" action="{{ url_for('public.logout', slug=r.slug) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn btn-small btn-on-red" type="submit">Abmelden</button>
+  </form>
+{% endblock %}
+{% block content %}
+<p class="greeting">Hallo <strong>{{ me.name }}</strong> 👋</p>
+
+<section class="card">
+  {% include "_round_info.html" %}
+</section>
+
+{% if r.drawn_at %}
+  <section class="card card-highlight">
+    <h2>Dein Wichtelkind</h2>
+    {% if recipient %}
+      <details class="reveal">
+        <summary>🎁 Hier tippen zum Aufdecken</summary>
+        <p class="recipient-name">{{ recipient.name }}</p>
+        <h3>Wunschzettel von {{ recipient.name }}</h3>
+        {% if recipient.wishlist %}
+          <div class="wishlist">{{ recipient.wishlist }}</div>
+        {% else %}
+          <p class="muted">{{ recipient.name }} hat noch nichts auf den Wunschzettel geschrieben. Schau später nochmal vorbei!</p>
+        {% endif %}
+      </details>
+      <p class="hint">Psst! Verrate niemandem, wen du gezogen hast. 🤫</p>
+    {% else %}
+      <p class="muted">Für dich wurde keine Person ausgelost. Bitte sprich mit dem Organisator.</p>
+    {% endif %}
+  </section>
+{% else %}
+  <section class="card">
+    <h2>Warten auf die Auslosung ⏳</h2>
+    <p>Sobald alle dabei sind, startet der Organisator die Auslosung. Schau dann hier wieder vorbei –
+       du siehst hier, wen du beschenkst.</p>
+  </section>
+{% endif %}
+
+<section class="card">
+  <h2>Mein Wunschzettel</h2>
+  <form method="post" action="{{ url_for('public.wishlist', slug=r.slug) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label for="wishlist" class="sr-only">Wunschzettel</label>
+    <textarea id="wishlist" name="wishlist" maxlength="{{ wishlist_max }}" placeholder="z. B. Bücher von …, Kuschelsocken Größe 42, bitte keine Süßigkeiten">{{ me.wishlist }}</textarea>
+    <p class="hint">Deinen Wunschzettel sieht nur die Person, die dich gezogen hat. Du kannst ihn jederzeit ändern.</p>
+    <button class="btn" type="submit">Speichern</button>
+  </form>
+</section>
+
+<section class="card">
+  {% include "_participants.html" %}
+</section>
+
+{% if not r.drawn_at %}
+  <form method="post" action="{{ url_for('public.leave', slug=r.slug) }}" class="center"
+        data-confirm="Wirklich aus der Runde austreten? Dein Wunschzettel wird gelöscht.">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn btn-ghost btn-small" type="submit">Aus der Runde austreten</button>
+  </form>
+{% endif %}
+{% endblock %}

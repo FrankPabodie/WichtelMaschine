@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Admin – Wichtel-Maschine{% endblock %}
+{% block header_nav %}{% include "_admin_nav.html" %}{% endblock %}
+{% block content %}
+<h1>Deine Wichtelrunden</h1>
+
+{% if rounds %}
+  <section class="card">
+    <ul class="round-list">
+      {% for r in rounds %}
+        <li>
+          <a href="{{ url_for('admin.round_detail', round_id=r.id) }}">
+            <strong>{{ r.name }}</strong>
+            <span class="muted small">
+              {{ r.participant_count }} Teilnehmer
+              {% if r.event_date %} · {{ r.event_date | datum }}{% endif %}
+            </span>
+          </a>
+          {% if r.drawn_at %}<span class="badge badge-green">ausgelost</span>{% else %}<span class="badge">Anmeldung offen</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% else %}
+  <p class="muted">Noch keine Runden. Leg unten deine erste an!</p>
+{% endif %}
+
+<section class="card">
+  <h2>Neue Runde erstellen</h2>
+  <form method="post" action="{{ url_for('admin.create_round') }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% set button_label = "Runde erstellen" %}
+    {% include "_round_form.html" %}
+  </form>
+</section>
+{% endblock %}

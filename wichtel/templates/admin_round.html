@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}{{ r.name }} – Admin{% endblock %}
+{% block header_nav %}{% include "_admin_nav.html" %}{% endblock %}
+{% block content %}
+{% set join_url = external_url('public.round_view', slug=r.slug) %}
+
+<section class="card">
+  {% include "_round_info.html" %}
+  <p>
+    {% if r.drawn_at %}<span class="badge badge-green">ausgelost</span>
+    {% else %}<span class="badge">Anmeldung offen</span>{% endif %}
+  </p>
+</section>
+
+<section class="card">
+  <h2>Einladungslink</h2>
+  <div class="copy-row">
+    <input id="join-url" type="text" value="{{ join_url }}" readonly onclick="this.select()">
+    <button class="btn btn-small" type="button" onclick="copyLink(this)">Kopieren</button>
+  </div>
+  {% if link_is_local_only() %}
+    <p class="hint warn">⚠️ Kein Tunnel aktiv: Dieser Link funktioniert nur auf deinem PC. Starte den Server mit
+       <code>start.bat</code> (ohne <code>--no-tunnel</code>), um einen öffentlichen Link zu bekommen.</p>
+  {% else %}
+    <p class="hint">Schick diesen Link in eure Gruppe. Achtung: Nach einem Neustart des Servers ändert sich der Link.</p>
+  {% endif %}
+  <p class="hint">Du willst selbst mitspielen? Öffne den Link und melde dich ganz normal als Teilnehmer an.</p>
+</section>
+
+<section class="card">
+  <h2>Teilnehmer <span class="count">{{ participants | length }}</span></h2>
+  {% if participants %}
+    <table class="table">
+      <thead><tr><th>Name</th><th>Wunschzettel</th><th class="right">Aktionen</th></tr></thead>
+      <tbody>
+        {% for p in participants %}
+          <tr>
+            <td>{{ p.name }}</td>
+            <td>{% if p.wishlist %}✅{% else %}<span class="muted">–</span>{% endif %}</td>
+            <td class="right">
+              <details class="inline-details">
+                <summary class="btn btn-ghost btn-small">PIN neu setzen</summary>
+                <form method="post" action="{{ url_for('admin.reset_pin', round_id=r.id, participant_id=p.id) }}" class="row">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                  <input type="text" name="pin" minlength="4" maxlength="64" required placeholder="Neue PIN" aria-label="Neue PIN für {{ p.name }}">
+                  <button class="btn btn-small" type="submit">Setzen</button>
+                </form>
+              </details>
+              {% if not r.drawn_at %}
+                <form method="post" action="{{ url_for('admin.remove_participant', round_id=r.id, participant_id=p.id) }}"
+                      class="inline" data-confirm="{{ p.name }} wirklich entfernen?">
+                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                  <button class="btn btn-ghost btn-small" type="submit">Entfernen</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">Noch niemand angemeldet. Schick den Einladungslink herum!</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Auslosung</h2>
+  {% if not r.drawn_at %}
+    {% if participants | length >= min_participants %}
+      <p>Sind alle dabei? Nach der Auslosung ist die Anmeldung geschlossen.</p>
+      <form method="post" action="{{ url_for('admin.draw', round_id=r.id) }}"
+            data-confirm="Jetzt auslosen? Danach können keine neuen Leute mehr beitreten.">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="btn btn-red" type="submit">🎲 Jetzt auslosen</button>
+      </form>
+    {% else %}
+      <p class="muted">Für die Auslosung braucht es mindestens {{ min_participants }} Teilnehmer.</p>
+    {% endif %}
+  {% else %}
+    <p>Die Runde wurde ausgelost. Jeder Teilnehmer sieht sein Wichtelkind nach dem Anmelden.</p>
+    <div class="row">
+      <a class="btn btn-ghost" href="{{ url_for('admin.results', round_id=r.id) }}">🔍 Ergebnisse aufdecken …</a>
+      <form method="post" action="{{ url_for('admin.reset_draw', round_id=r.id) }}"
+            data-confirm="Auslosung wirklich zurücksetzen? Alle Zuteilungen gehen verloren und es muss neu ausgelost werden.">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button class="btn btn-ghost" type="submit">Auslosung zurücksetzen</button>
+      </form>
+    </div>
+  {% endif %}
+</section>
+
+<details class="card">
+  <summary><h2 class="inline-h2">Runde bearbeiten</h2></summary>
+  <form method="post" action="{{ url_for('admin.edit_round', round_id=r.id) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    {% set form = r %}
+    {% set button_label = "Speichern" %}
+    {% include "_round_form.html" %}
+  </form>
+  <hr>
+  <form method="post" action="{{ url_for('admin.delete_round', round_id=r.id) }}"
+        data-confirm="Runde „{{ r.name }}“ endgültig löschen? Alle Teilnehmer und Wunschzettel gehen verloren.">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn btn-red btn-small" type="submit">Runde löschen</button>
+  </form>
+</details>
+
+<script>
+  function copyLink(button) {
+    const input = document.getElementById("join-url");
+    input.select();
+    const done = () => { button.textContent = "Kopiert!"; setTimeout(() => button.textContent = "Kopieren", 1500); };
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(input.value).then(done); }
+    else { document.execCommand("copy"); done(); }
+  }
+</script>
+{% endblock %}

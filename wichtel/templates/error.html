@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Fehler {{ code }} – Wichtel-Maschine{% endblock %}
+{% block content %}
+<section class="card hero">
+  <div class="hero-icon">🎅❓</div>
+  <h1>Hoppla!</h1>
+  <p>{{ message }}</p>
+  <p><a class="btn btn-ghost" href="javascript:history.back()">Zurück</a></p>
+</section>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Ergebnisse aufdecken? – Admin{% endblock %}
+{% block header_nav %}{% include "_admin_nav.html" %}{% endblock %}
+{% block content %}
+<section class="card narrow card-warn">
+  <h1>Ergebnisse aufdecken?</h1>
+  <p>Du bist dabei, für <strong>{{ r.name }}</strong> zu sehen, <strong>wer wen beschenkt</strong>.</p>
+  <p>⚠️ Wenn du in dieser Runde selbst mitspielst, verdirbst du dir damit die Überraschung.</p>
+  <div class="row">
+    <form method="post" action="{{ url_for('admin.results', round_id=r.id) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <button class="btn btn-red" type="submit">Ja, Ergebnisse anzeigen</button>
+    </form>
+    <a class="btn btn-ghost" href="{{ url_for('admin.round_detail', round_id=r.id) }}">Lieber nicht</a>
+  </div>
+</section>
+{% endblock %}

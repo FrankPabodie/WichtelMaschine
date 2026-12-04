@@ -1,0 +1,5 @@
+<a class="header-link" href="{{ url_for('admin.dashboard') }}">Alle Runden</a>
+<form method="post" action="{{ url_for('admin.logout') }}">
+  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+  <button class="btn btn-small btn-on-red" type="submit">Admin abmelden</button>
+</form>

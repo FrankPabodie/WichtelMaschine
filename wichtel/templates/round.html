@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ r.name }} – Wichtel-Maschine{% endblock %}
+{% block content %}
+<section class="card">
+  {% include "_round_info.html" %}
+</section>
+
+<section class="card">
+  {% include "_participants.html" %}
+</section>
+
+{% if r.drawn_at %}
+  <div class="flash flash-info">Die Auslosung hat bereits stattgefunden. Melde dich an, um zu sehen, wen du beschenkst.</div>
+{% endif %}
+
+<div class="{{ 'grid-2' if not r.drawn_at }}">
+  {% if not r.drawn_at %}
+  <section class="card">
+    <h2>Mitmachen</h2>
+    <form method="post" action="{{ url_for('public.join', slug=r.slug) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label for="join-name">Dein Name</label>
+      <input id="join-name" type="text" name="name" value="{{ join_name }}" maxlength="40" required autocomplete="name">
+      <label for="join-pin">Wähle eine PIN</label>
+      <input id="join-pin" type="password" name="pin" minlength="4" maxlength="64" required autocomplete="new-password">
+      <label for="join-pin2">PIN wiederholen</label>
+      <input id="join-pin2" type="password" name="pin_repeat" minlength="4" maxlength="64" required autocomplete="new-password">
+      <p class="hint">Mit Name und PIN kommst du später wieder rein – auch von einem anderen Gerät. Mindestens 4 Zeichen.</p>
+      <button class="btn" type="submit">Ich bin dabei!</button>
+    </form>
+  </section>
+  {% endif %}
+
+  <section class="card{{ ' narrow' if r.drawn_at }}">
+    <h2>Schon dabei? Anmelden</h2>
+    <form method="post" action="{{ url_for('public.login', slug=r.slug) }}">
+      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+      <label for="login-name">Name</label>
+      <input id="login-name" type="text" name="name" value="{{ login_name }}" maxlength="40" required autocomplete="username">
+      <label for="login-pin">PIN</label>
+      <input id="login-pin" type="password" name="pin" maxlength="64" required autocomplete="current-password">
+      <button class="btn btn-ghost" type="submit">Anmelden</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

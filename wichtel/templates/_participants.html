@@ -1,0 +1,9 @@
+{# Erwartet: participants #}
+<h2>Wer macht mit? <span class="count">{{ participants | length }}</span></h2>
+{% if participants %}
+  <ul class="chips">
+    {% for p in participants %}<li>{{ p.name }}</li>{% endfor %}
+  </ul>
+{% else %}
+  <p class="muted">Noch niemand – sei die erste Person!</p>
+{% endif %}

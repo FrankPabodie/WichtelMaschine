@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="card hero">
+  <div class="hero-icon">🎁</div>
+  <h1>Wichteln mit Freunden</h1>
+  <p>Hast du einen Einladungslink bekommen? Dann öffne einfach diesen Link –
+     dort kannst du mitmachen, deinen Wunschzettel schreiben und nach der Auslosung
+     sehen, wen du beschenkst.</p>
+  <p class="muted">Kein Link? Frag die Person, die das Wichteln organisiert.</p>
+</section>
+<p class="center"><a class="muted small" href="{{ url_for('admin.dashboard') }}">Organisator-Bereich</a></p>
+{% endblock %}

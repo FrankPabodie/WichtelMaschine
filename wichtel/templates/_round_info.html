@@ -1,0 +1,13 @@
+{# Erwartet: r (Runde) #}
+<div class="round-info">
+  <h1>{{ r.name }}</h1>
+  {% if r.budget or r.event_date %}
+    <div class="meta">
+      {% if r.budget %}<span class="meta-item">💶 Budget: <strong>{{ r.budget }}</strong></span>{% endif %}
+      {% if r.event_date %}<span class="meta-item">📅 Bescherung: <strong>{{ r.event_date | datum }}</strong></span>{% endif %}
+    </div>
+  {% endif %}
+  {% if r.description %}
+    <p class="description">{{ r.description }}</p>
+  {% endif %}
+</div>

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Ergebnisse – Admin{% endblock %}
+{% block header_nav %}{% include "_admin_nav.html" %}{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Ergebnisse: {{ r.name }}</h1>
+  <table class="table">
+    <thead><tr><th>Schenkt</th><th></th><th>Beschenkt</th></tr></thead>
+    <tbody>
+      {% for row in results %}
+        <tr>
+          <td>{{ row.giver }}</td>
+          <td class="center">🎁 →</td>
+          <td>{{ row.receiver or "– (keine Zuteilung)" }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="hint">Diese Seite wird nicht gespeichert. Wenn du sie verlässt, ist die Übersicht wieder verborgen.</p>
+  <p><a class="btn btn-ghost" href="{{ url_for('admin.round_detail', round_id=r.id) }}">Zurück zur Runde</a></p>
+</section>
+{% endblock %}
