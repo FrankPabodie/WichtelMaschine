@@ -262,20 +262,21 @@
       }
     }
 
-    // Browser erlauben Musik erst nach der ersten Berührung der Seite.
-    function onFirstGesture(event) {
+    // Browser erlauben Musik erst nach der ersten Berührung der Seite. Welches Ereignis als
+    // "Berührung" zählt, ist unterschiedlich (am Handy z. B. erst touchend/click, nicht
+    // pointerdown) – darum auf alle hören und erst aufhören, wenn die Musik wirklich läuft.
+    const GESTURES = ["pointerdown", "pointerup", "mousedown", "touchend", "click", "keydown"];
+    function onGesture(event) {
       if (event.target.closest && event.target.closest("#music-toggle")) return;
-      stopWaiting();
-      if (state.on) play();
+      if (state.on && audio.paused) play();
     }
     function waitForGesture() {
-      document.addEventListener("pointerdown", onFirstGesture, true);
-      document.addEventListener("keydown", onFirstGesture, true);
+      GESTURES.forEach(function (type) { document.addEventListener(type, onGesture, true); });
     }
     function stopWaiting() {
-      document.removeEventListener("pointerdown", onFirstGesture, true);
-      document.removeEventListener("keydown", onFirstGesture, true);
+      GESTURES.forEach(function (type) { document.removeEventListener(type, onGesture, true); });
     }
+    audio.addEventListener("playing", stopWaiting);
 
     function play() {
       const result = audio.play();
@@ -293,6 +294,11 @@
     });
 
     musicButton.addEventListener("click", function () {
+      if (state.on && audio.paused) {
+        // Musik ist an, wartet aber noch auf eine Berührung -> jetzt starten statt ausschalten.
+        play();
+        return;
+      }
       state.on = !state.on;
       if (state.on) {
         play();
