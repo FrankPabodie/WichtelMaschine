@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent
 INSTANCE = ROOT / "instance"
 CONFIG = INSTANCE / "config.json"
 MIN_PASSWORD_LENGTH = 8
+MAX_PASSWORD_LENGTH = 200  # wie validation.ADMIN_PASSWORD_MAX
 
 
 def ask_password():
@@ -24,6 +25,9 @@ def ask_password():
         password = getpass.getpass(f"Admin-Passwort festlegen (mind. {MIN_PASSWORD_LENGTH} Zeichen, Eingabe unsichtbar): ")
         if len(password) < MIN_PASSWORD_LENGTH:
             print(f"Das Passwort ist zu kurz (mindestens {MIN_PASSWORD_LENGTH} Zeichen).")
+            continue
+        if len(password) > MAX_PASSWORD_LENGTH:
+            print(f"Das Passwort ist zu lang (höchstens {MAX_PASSWORD_LENGTH} Zeichen).")
             continue
         if password != getpass.getpass("Passwort wiederholen: "):
             print("Die Passwörter stimmen nicht überein. Nochmal bitte.")

@@ -59,7 +59,9 @@ def login():
             flash(f"Zu viele Fehlversuche. Bitte warte etwa {(locked + 59) // 60} Minute(n).", "error")
             return render_template("admin_login.html", next=next_url), 429
         password = request.form.get("password", "")
-        if check_password_hash(current_app.config["ADMIN_PASSWORD_HASH"], password):
+        if len(password) <= validation.ADMIN_PASSWORD_MAX and check_password_hash(
+            current_app.config["ADMIN_PASSWORD_HASH"], password
+        ):
             throttle.success(key)
             session["admin"] = True
             session.permanent = True

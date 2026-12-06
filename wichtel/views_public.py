@@ -110,7 +110,9 @@ def login(slug):
         flash(f"Zu viele Fehlversuche. Bitte warte etwa {minutes} Minute(n).", "error")
         return _render_round(rnd, 429, login_name=name)
 
-    participant = store.check_login(rnd["id"], name, pin)
+    participant = None
+    if len(name) <= validation.NAME_MAX and len(pin) <= validation.PIN_MAX:
+        participant = store.check_login(rnd["id"], name, pin)
     if participant is None:
         throttle.failure(key)
         flash("Name oder PIN stimmt nicht. PIN vergessen? Frag den Organisator.", "error")
