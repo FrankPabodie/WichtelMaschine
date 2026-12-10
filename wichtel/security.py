@@ -52,6 +52,10 @@ class LoginThrottle:
             self._entries.pop(key, None)
 
 
+def participant_throttle_key(round_id, name_key):
+    return f"p:{round_id}:{name_key}"
+
+
 def get_throttle():
     from flask import current_app
 

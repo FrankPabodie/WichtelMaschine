@@ -258,10 +258,6 @@ form.inline { display: inline; }
 .table th.right, .table td.right { text-align: right; }
 .table td.center { text-align: center; }
 
-.inline-details { display: inline-block; text-align: left; }
-.inline-details > summary { list-style: none; }
-.inline-details > summary::-webkit-details-marker { display: none; }
-.inline-details[open] form { margin-top: 0.4rem; }
 
 /* ===== Countdown ======================================================== */
 
@@ -413,4 +409,12 @@ form.inline { display: inline; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* Einmal-PIN nach dem Zurücksetzen (Admin) */
+.one-time-pin-code {
+  font-size: 2.2rem; font-weight: 800; letter-spacing: 0.3em; text-align: center;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  background: var(--card); border: 2px dashed var(--gold); border-radius: var(--radius);
+  padding: 0.6rem; margin: 0.5rem 0; user-select: all;
 }

@@ -138,15 +138,90 @@ def test_login_with_pin_and_throttle(admin, make_client):
     assert attacker.post(f"/r/{slug}/login", {"name": "Anna", "pin": "geheim"}).status_code == 429
 
 
-def test_admin_reset_pin(admin, make_client):
-    slug, round_id = create_round(admin)
-    join(make_client(), slug, "Anna", pin="alt1")
+def reset_pin(admin, round_id, name):
+    """Setzt die PIN zurück und gibt die angezeigte Einmal-PIN zurück."""
     detail = admin.get(f"/admin/runde/{round_id}").get_data(as_text=True)
-    pid = re.search(r"/teilnehmer/(\d+)/pin", detail).group(1)
-    admin.post(f"/admin/runde/{round_id}/teilnehmer/{pid}/pin", {"pin": "neu1"})
+    pid = re.search(rf"<td>{name}.*?/teilnehmer/(\d+)/pin", detail, re.S).group(1)
+    resp = admin.post(f"/admin/runde/{round_id}/teilnehmer/{pid}/pin")
+    assert resp.status_code == 200
+    return re.search(r'class="one-time-pin-code">(\d{6})<', resp.get_data(as_text=True)).group(1)
+
+
+def test_admin_reset_pin_forces_own_pin(admin, make_client):
+    slug, round_id = create_round(admin)
+    anna = make_client()
+    join(anna, slug, "Anna", pin="alt1")
+    anna.post(f"/r/{slug}/wunschzettel", {"wishlist": "Ein Buch"})
+
+    one_time = reset_pin(admin, round_id, "Anna")
+    assert "wartet auf neue PIN" in admin.get(f"/admin/runde/{round_id}").get_data(as_text=True)
+
+    # Alte Sitzung ist abgemeldet, alte PIN ungültig.
+    assert anna.get(f"/r/{slug}/ich").headers["Location"].endswith(f"/r/{slug}")
     c = make_client()
     assert c.post(f"/r/{slug}/login", {"name": "Anna", "pin": "alt1"}).status_code == 401
-    assert c.post(f"/r/{slug}/login", {"name": "Anna", "pin": "neu1"}).status_code == 302
+
+    # Mit der Einmal-PIN kommt man nur bis zur "Eigene PIN wählen"-Seite.
+    assert c.post(f"/r/{slug}/login", {"name": "Anna", "pin": one_time}).status_code == 302
+    page = c.get(f"/r/{slug}/ich").get_data(as_text=True)
+    assert "Eigene PIN wählen" in page and "Ein Buch" not in page
+    c.post(f"/r/{slug}/wunschzettel", {"wishlist": "gehackt"})
+
+    # Die Einmal-PIN selbst oder unpassende Wiederholung werden abgelehnt.
+    assert c.post(f"/r/{slug}/neue-pin", {"pin": one_time, "pin_repeat": one_time}).status_code == 400
+    assert c.post(f"/r/{slug}/neue-pin", {"pin": "meins1", "pin_repeat": "meins2"}).status_code == 400
+
+    assert c.post(f"/r/{slug}/neue-pin", {"pin": "meins1", "pin_repeat": "meins1"}).status_code == 302
+    page = c.get(f"/r/{slug}/ich").get_data(as_text=True)
+    assert "Ein Buch" in page and "gehackt" not in page  # Wunschzettel unverändert
+    assert "wartet auf neue PIN" not in admin.get(f"/admin/runde/{round_id}").get_data(as_text=True)
+
+    # Einmal-PIN gilt nicht mehr, die eigene schon.
+    other = make_client()
+    assert other.post(f"/r/{slug}/login", {"name": "Anna", "pin": one_time}).status_code == 401
+    assert other.post(f"/r/{slug}/login", {"name": "Anna", "pin": "meins1"}).status_code == 302
+
+
+def test_own_pin_change_logs_out_other_devices(admin, make_client):
+    slug, round_id = create_round(admin)
+    join(make_client(), slug, "Anna", pin="alt1")
+    one_time = reset_pin(admin, round_id, "Anna")
+    phone, laptop = make_client(), make_client()
+    for c in (phone, laptop):
+        c.post(f"/r/{slug}/login", {"name": "Anna", "pin": one_time})
+    phone.post(f"/r/{slug}/neue-pin", {"pin": "meins1", "pin_repeat": "meins1"})
+    assert phone.get(f"/r/{slug}/ich").status_code == 200
+    assert laptop.get(f"/r/{slug}/ich").status_code == 302
+
+
+def test_reset_pin_lifts_lockout(admin, make_client):
+    slug, round_id = create_round(admin)
+    join(make_client(), slug, "Anna", pin="alt1")
+    c = make_client()
+    for _ in range(5):
+        c.post(f"/r/{slug}/login", {"name": "Anna", "pin": "0000"})
+    assert c.post(f"/r/{slug}/login", {"name": "Anna", "pin": "alt1"}).status_code == 429
+    one_time = reset_pin(admin, round_id, "Anna")
+    assert c.post(f"/r/{slug}/login", {"name": "Anna", "pin": one_time}).status_code == 302
+
+
+def test_reset_pin_requires_admin(admin, make_client):
+    slug, round_id = create_round(admin)
+    join(make_client(), slug, "Anna")
+    detail = admin.get(f"/admin/runde/{round_id}").get_data(as_text=True)
+    pid = re.search(r"/teilnehmer/(\d+)/pin", detail).group(1)
+    assert make_client().post(f"/admin/runde/{round_id}/teilnehmer/{pid}/pin").status_code == 302
+
+
+def test_old_session_format_still_works(app, admin, make_client):
+    """Sitzungen von vor dem Update (nur ID gespeichert) bleiben angemeldet."""
+    slug, round_id = create_round(admin)
+    c = make_client()
+    join(c, slug, "Anna")
+    with c.c.session_transaction() as sess:
+        pid = sess["rounds"][str(round_id)][0]
+        sess["rounds"] = {str(round_id): pid}
+    assert c.get(f"/r/{slug}/ich").status_code == 200
 
 
 def test_participant_leave_and_admin_remove(admin, make_client):

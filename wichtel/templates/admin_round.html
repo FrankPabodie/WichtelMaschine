@@ -4,6 +4,16 @@
 {% block content %}
 {% set join_url = external_url('public.round_view', slug=r.slug) %}
 
+{% if one_time_pin %}
+  <section class="card card-highlight one-time-pin" role="status">
+    <h2>Einmal-PIN für {{ one_time_pin.name }}</h2>
+    <p class="one-time-pin-code">{{ one_time_pin.pin }}</p>
+    <p>Gib diese PIN an {{ one_time_pin.name }} weiter. Beim nächsten Login muss {{ one_time_pin.name }} damit
+       eine eigene PIN wählen – danach ist die Einmal-PIN ungültig und du kennst die echte PIN nicht.</p>
+    <p class="hint">Die Einmal-PIN wird nur jetzt angezeigt. {{ one_time_pin.name }} wurde auf allen Geräten abgemeldet.</p>
+  </section>
+{% endif %}
+
 <section class="card">
   {% include "_round_info.html" %}
   <p>
@@ -35,17 +45,14 @@
       <tbody>
         {% for p in participants %}
           <tr>
-            <td>{{ p.name }}</td>
+            <td>{{ p.name }}{% if p.pin_must_change %} <span class="badge" title="Hat die Einmal-PIN noch nicht durch eine eigene ersetzt">wartet auf neue PIN</span>{% endif %}</td>
             <td>{% if p.wishlist %}✅{% else %}<span class="muted">–</span>{% endif %}</td>
             <td class="right">
-              <details class="inline-details">
-                <summary class="btn btn-ghost btn-small">PIN neu setzen</summary>
-                <form method="post" action="{{ url_for('admin.reset_pin', round_id=r.id, participant_id=p.id) }}" class="row">
-                  <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-                  <input type="text" name="pin" minlength="4" maxlength="64" required placeholder="Neue PIN" aria-label="Neue PIN für {{ p.name }}">
-                  <button class="btn btn-small" type="submit">Setzen</button>
-                </form>
-              </details>
+              <form method="post" action="{{ url_for('admin.reset_pin', round_id=r.id, participant_id=p.id) }}"
+                    class="inline" data-confirm="PIN von {{ p.name }} zurücksetzen? {{ p.name }} wird auf allen Geräten abgemeldet und bekommt eine Einmal-PIN, mit der eine eigene PIN gewählt werden muss.">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <button class="btn btn-ghost btn-small" type="submit">PIN zurücksetzen</button>
+              </form>
               {% if not r.drawn_at %}
                 <form method="post" action="{{ url_for('admin.remove_participant', round_id=r.id, participant_id=p.id) }}"
                       class="inline" data-confirm="{{ p.name }} wirklich entfernen?">

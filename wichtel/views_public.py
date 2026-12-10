@@ -4,7 +4,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, s
 
 from . import store, validation
 from .easter import wishlist_reaction
-from .security import get_throttle
+from .security import get_throttle, participant_throttle_key
 
 bp = Blueprint("public", __name__)
 
@@ -17,17 +17,33 @@ def _round_or_404(slug):
 
 
 def _current_participant(rnd):
-    pid = session.get("rounds", {}).get(str(rnd["id"]))
-    if not pid:
+    """Der angemeldete Teilnehmer – aber nur, wenn seine PIN seit dem Login nicht geändert wurde."""
+    entry = session.get("rounds", {}).get(str(rnd["id"]))
+    if not entry:
         return None
-    return store.get_participant(pid, rnd["id"])
+    # Ältere Sitzungen speichern nur die ID (= Version 0).
+    pid, version = (entry, 0) if isinstance(entry, int) else entry
+    participant = store.get_participant(pid, rnd["id"])
+    if participant is None or participant["pin_version"] != version:
+        return None
+    return participant
 
 
-def _login(rnd, participant_id):
+def _login(rnd, participant):
     rounds = dict(session.get("rounds", {}))
-    rounds[str(rnd["id"])] = participant_id
+    rounds[str(rnd["id"])] = [participant["id"], participant["pin_version"]]
     session["rounds"] = rounds
     session.permanent = True
+
+
+def _participant_or_redirect(rnd):
+    """(Teilnehmer, None) oder (None, Redirect) – auch solange die Einmal-PIN ersetzt werden muss."""
+    participant = _current_participant(rnd)
+    if participant is None:
+        return None, redirect(url_for(".round_view", slug=rnd["slug"]))
+    if participant["pin_must_change"]:
+        return None, redirect(url_for(".me", slug=rnd["slug"]))
+    return participant, None
 
 
 def _logout(rnd):
@@ -91,7 +107,7 @@ def join(slug):
         flash("Die Auslosung hat schon stattgefunden, die Anmeldung ist geschlossen.", "error")
         return _render_round(rnd, 409)
 
-    _login(rnd, pid)
+    _login(rnd, store.get_participant(pid, rnd["id"]))
     flash(f"Willkommen in der Runde, {name}! Trag doch gleich deine Wünsche ein.", "success")
     return redirect(url_for(".me", slug=slug))
 
@@ -103,7 +119,7 @@ def login(slug):
     pin = request.form.get("pin", "")
 
     throttle = get_throttle()
-    key = f"p:{rnd['id']}:{store.name_key(name)}"
+    key = participant_throttle_key(rnd["id"], store.name_key(name))
     locked = throttle.seconds_locked(key)
     if locked:
         minutes = (locked + 59) // 60
@@ -119,7 +135,9 @@ def login(slug):
         return _render_round(rnd, 401, login_name=name)
 
     throttle.success(key)
-    _login(rnd, participant["id"])
+    _login(rnd, participant)
+    if participant["pin_must_change"]:
+        flash("Das war deine Einmal-PIN vom Organisator. Wähle jetzt deine eigene PIN.", "info")
     return redirect(url_for(".me", slug=slug))
 
 
@@ -129,6 +147,8 @@ def me(slug):
     participant = _current_participant(rnd)
     if participant is None:
         return redirect(url_for(".round_view", slug=slug))
+    if participant["pin_must_change"]:
+        return render_template("new_pin.html", r=rnd, me=participant)
     recipient = None
     if rnd["drawn_at"] and participant["recipient_id"]:
         recipient = store.get_participant(participant["recipient_id"], rnd["id"])
@@ -142,12 +162,32 @@ def me(slug):
     )
 
 
-@bp.post("/r/<slug>/wunschzettel")
-def wishlist(slug):
+@bp.post("/r/<slug>/neue-pin")
+def new_pin(slug):
     rnd = _round_or_404(slug)
     participant = _current_participant(rnd)
     if participant is None:
         return redirect(url_for(".round_view", slug=slug))
+    pin = request.form.get("pin", "")
+    error = validation.pin_error(pin, request.form.get("pin_repeat", ""))
+    if not error and store.pin_matches(participant, pin):
+        error = "Bitte wähle eine eigene PIN – nicht die Einmal-PIN vom Organisator."
+    if error:
+        flash(error, "error")
+        return render_template("new_pin.html", r=rnd, me=participant), 400
+    store.set_pin(rnd["id"], participant["id"], pin)
+    # Neue Version -> andere Geräte sind abgemeldet, dieses bleibt angemeldet.
+    _login(rnd, store.get_participant(participant["id"], rnd["id"]))
+    flash("Deine neue PIN ist gespeichert. Nur du kennst sie. 🔒", "success")
+    return redirect(url_for(".me", slug=slug))
+
+
+@bp.post("/r/<slug>/wunschzettel")
+def wishlist(slug):
+    rnd = _round_or_404(slug)
+    participant, redirect_response = _participant_or_redirect(rnd)
+    if redirect_response:
+        return redirect_response
     text = request.form.get("wishlist", "").strip()
     if len(text) > validation.WISHLIST_MAX:
         flash(f"Der Wunschzettel darf höchstens {validation.WISHLIST_MAX} Zeichen lang sein.", "error")
@@ -165,9 +205,9 @@ def wishlist(slug):
 @bp.post("/r/<slug>/austreten")
 def leave(slug):
     rnd = _round_or_404(slug)
-    participant = _current_participant(rnd)
-    if participant is None:
-        return redirect(url_for(".round_view", slug=slug))
+    participant, redirect_response = _participant_or_redirect(rnd)
+    if redirect_response:
+        return redirect_response
     try:
         store.remove_participant(rnd["id"], participant["id"])
     except store.RoundClosed:

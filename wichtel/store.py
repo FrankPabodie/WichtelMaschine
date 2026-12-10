@@ -137,12 +137,34 @@ def remove_participant(round_id, participant_id):
         )
 
 
-def set_pin(round_id, participant_id, pin):
+def set_pin(round_id, participant_id, pin, must_change=False):
+    """Setzt eine neue PIN und meldet alle Geräte ab. Gibt die neue pin_version zurück.
+
+    must_change=True: Einmal-PIN vom Organisator, die beim nächsten Login ersetzt werden muss.
+    """
     with transaction() as conn:
         conn.execute(
-            "UPDATE participants SET pin_hash = ? WHERE id = ? AND round_id = ?",
-            (generate_password_hash(pin), participant_id, round_id),
+            """UPDATE participants
+               SET pin_hash = ?, pin_must_change = ?, pin_version = pin_version + 1
+               WHERE id = ? AND round_id = ?""",
+            (generate_password_hash(pin), 1 if must_change else 0, participant_id, round_id),
         )
+        row = conn.execute(
+            "SELECT pin_version FROM participants WHERE id = ? AND round_id = ?",
+            (participant_id, round_id),
+        ).fetchone()
+    return row["pin_version"] if row else None
+
+
+def reset_pin(round_id, participant_id):
+    """Erzeugt eine zufällige 6-stellige Einmal-PIN, die der Teilnehmer ersetzen muss."""
+    one_time_pin = f"{secrets.randbelow(10**6):06d}"
+    set_pin(round_id, participant_id, one_time_pin, must_change=True)
+    return one_time_pin
+
+
+def pin_matches(participant, pin):
+    return check_password_hash(participant["pin_hash"], pin)
 
 
 def set_wishlist(round_id, participant_id, wishlist):

@@ -14,7 +14,7 @@ eure Gruppe schickst – keine Router-Einstellungen, kein Konto, kein Hosting n�
 - **Du als Admin kannst mitspielen**: Die Zuteilung bleibt auch für dich verborgen.
   Nur wenn du willst (z. B. zur Kontrolle in einer Runde, in der du nicht mitmachst),
   kannst du sie nach einer Warnung bewusst aufdecken.
-- PIN vergessen? Als Admin kannst du eine neue PIN setzen.
+- PIN vergessen? Als Admin setzt du sie zurück und gibst eine Einmal-PIN weiter – damit wählt die Person beim nächsten Login selbst eine neue PIN, die nur sie kennt.
 - **Countdown** bis zur Bescherung, **Aufdeck-Animation** mit Konfetti
 - **Schnee** zum Einschalten (❄️ unten rechts) und **Dark Mode** (folgt der Geräte-Einstellung)
 - **Hintergrundmusik** aus deinen eigenen Dateien (siehe unten)

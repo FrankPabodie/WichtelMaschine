@@ -17,7 +17,7 @@ from werkzeug.security import check_password_hash
 
 from . import store, validation
 from .draw import MIN_PARTICIPANTS
-from .security import get_throttle
+from .security import get_throttle, participant_throttle_key
 
 bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -100,12 +100,16 @@ def create_round():
 @bp.get("/runde/<int:round_id>")
 @admin_required
 def round_detail(round_id):
-    rnd = _round_or_404(round_id)
+    return _render_round_detail(_round_or_404(round_id))
+
+
+def _render_round_detail(rnd, one_time_pin=None):
     return render_template(
         "admin_round.html",
         r=rnd,
-        participants=store.list_participants(round_id),
+        participants=store.list_participants(rnd["id"]),
         min_participants=MIN_PARTICIPANTS,
+        one_time_pin=one_time_pin,
     )
 
 
@@ -174,18 +178,16 @@ def remove_participant(round_id, participant_id):
 @bp.post("/runde/<int:round_id>/teilnehmer/<int:participant_id>/pin")
 @admin_required
 def reset_pin(round_id, participant_id):
-    _round_or_404(round_id)
+    """Erzeugt eine Einmal-PIN. Der Teilnehmer muss sie beim nächsten Login durch eine eigene ersetzen,
+    damit der Organisator die echte PIN nie kennt. Alle Geräte des Teilnehmers werden abgemeldet."""
+    rnd = _round_or_404(round_id)
     participant = store.get_participant(participant_id, round_id)
     if participant is None:
         abort(404)
-    pin = request.form.get("pin", "")
-    error = validation.pin_error(pin)
-    if error:
-        flash(error, "error")
-    else:
-        store.set_pin(round_id, participant_id, pin)
-        flash(f"Neue PIN für {participant['name']} gesetzt. Gib die PIN am besten persönlich weiter.", "success")
-    return redirect(url_for(".round_detail", round_id=round_id))
+    one_time_pin = store.reset_pin(round_id, participant_id)
+    get_throttle().success(participant_throttle_key(round_id, participant["name_key"]))
+    # Direkt anzeigen statt per flash(): die Einmal-PIN soll nicht im Session-Cookie landen.
+    return _render_round_detail(rnd, {"name": participant["name"], "pin": one_time_pin})
 
 
 @bp.route("/runde/<int:round_id>/ergebnis", methods=["GET", "POST"])

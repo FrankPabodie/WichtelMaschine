@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Neue PIN – {{ r.name }} – Wichtel-Maschine{% endblock %}
+{% block header_nav %}
+  <form method="post" action="{{ url_for('public.logout', slug=r.slug) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <button class="btn btn-small btn-on-red" type="submit">Abmelden</button>
+  </form>
+{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Eigene PIN wählen 🔒</h1>
+  <p>Hallo <strong>{{ me.name }}</strong>! Der Organisator hat deine PIN zurückgesetzt und dir eine
+     Einmal-PIN gegeben. Wähle jetzt deine eigene PIN – die kennt dann nur du.</p>
+  <form method="post" action="{{ url_for('public.new_pin', slug=r.slug) }}">
+    <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+    <label for="new-pin">Neue PIN</label>
+    <input id="new-pin" type="password" name="pin" minlength="4" maxlength="64" required autofocus autocomplete="new-password">
+    <label for="new-pin2">Neue PIN wiederholen</label>
+    <input id="new-pin2" type="password" name="pin_repeat" minlength="4" maxlength="64" required autocomplete="new-password">
+    <p class="hint">Mindestens 4 Zeichen. Damit meldest du dich ab jetzt an – auch auf anderen Geräten.</p>
+    <button class="btn" type="submit">PIN speichern</button>
+  </form>
+</section>
+{% endblock %}

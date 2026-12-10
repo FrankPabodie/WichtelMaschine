@@ -27,6 +27,10 @@ CREATE TABLE IF NOT EXISTS participants (
     wishlist      TEXT    NOT NULL DEFAULT '',
     recipient_id  INTEGER REFERENCES participants(id) ON DELETE SET NULL,
     created_at    TEXT    NOT NULL,
+    -- 1 = Einmal-PIN vom Organisator, muss beim nächsten Login ersetzt werden
+    pin_must_change INTEGER NOT NULL DEFAULT 0,
+    -- wird bei jeder PIN-Änderung erhöht und meldet damit alle anderen Geräte ab
+    pin_version   INTEGER NOT NULL DEFAULT 0,
     UNIQUE (round_id, name_key)
 );
 
@@ -72,11 +76,29 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+# Spalten, die nach der ersten Version dazugekommen sind: bestehende Datenbanken nachrüsten.
+_ADDED_COLUMNS = {
+    "participants": {
+        "pin_must_change": "INTEGER NOT NULL DEFAULT 0",
+        "pin_version": "INTEGER NOT NULL DEFAULT 0",
+    },
+}
+
+
+def _migrate(conn):
+    for table, columns in _ADDED_COLUMNS.items():
+        existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for column, definition in columns.items():
+            if column not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
 def init_app(app):
     app.teardown_appcontext(close_db)
     conn = _connect(app.config["DATABASE"])
     try:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
+        _migrate(conn)
     finally:
         conn.close()
